@@ -61,7 +61,7 @@ requireAuthRedirect();
     <div id="progBox"></div>
   </section>
   <section id="kalender"><div class="info" id="calInfo"></div><div class="scroll"><table id="calTbl"></table></div></section>
-  <section id="rekap"><div class="info" id="rkInfo"></div><div id="rkChart"></div><div class="scroll"><table id="rkTbl"></table></div></section>
+  <section id="rekap"><div class="info" id="rkInfo"></div><div id="rkChart"></div><div id="rkEx"></div><div class="scroll"><table id="rkTbl"></table></div></section>
   <section id="panduan"><div id="pdBox"></div></section>
 </main>
 
@@ -533,9 +533,50 @@ function renderRekapChart(){
   `<div class="card"><h3>Tren berat badan</h3>${lineChartSVG(bbPts,'var(--acc)')}</div>`+
   `<div class="card"><h3>Tren lingkar pinggang</h3>${lineChartSVG(pgPts,'var(--warn)')}</div>`;
 }
+/* Progress beban per gerakan: untuk setiap nama exercise yang pernah muncul,
+   kumpulkan beban maksimum (di antara semua set) tiap minggu. Exercise yang
+   namanya berubah antar blok (lihat SUB/blok 2) dihitung sebagai seri terpisah
+   per nama literal, bukan digabung. */
+function exerciseSeriesAll(){
+ const series={};
+ DAYS.forEach(d=>{
+  for(let w=1;w<=TOTAL;w++){
+   getDay(w,d).forEach(i=>{
+    let best=NaN;
+    for(let s=1;s<=i.s;s++){
+     const v=parseFloat(S.get(key(w,d,i.n,s,'kg')));
+     if(!isNaN(v)&&(isNaN(best)||v>best))best=v;
+    }
+    if(isNaN(best))return;
+    if(!series[i.n])series[i.n]={o:i.o,pts:[]};
+    series[i.n].pts.push({w,v:best});
+   });
+  }
+ });
+ return series;
+}
+function renderRekapEx(){
+ const series=exerciseSeriesAll();
+ const names=Object.keys(series).filter(n=>series[n].pts.length>=2).sort((a,b)=>a.localeCompare(b));
+ if(!names.length){
+  document.getElementById('rkEx').innerHTML='<div class="card"><h3>Progress beban per gerakan</h3><p class="meta">Belum cukup data (minimal 2 minggu terisi per gerakan).</p></div>';
+  return;
+ }
+ let h='<div class="card"><h3>Progress beban per gerakan</h3>';
+ names.forEach(n=>{
+  const {o,pts}=series[n];
+  const pr=Math.max(...pts.map(p=>p.v));
+  h+=`<div class="exprog"><div class="row" style="justify-content:space-between;margin-bottom:4px">
+   <b>${esc(n)}</b><span class="meta">${esc(o)} · PR ${fmtKg(pr)} kg</span></div>
+   ${lineChartSVG(pts,'var(--acc)')}</div>`;
+ });
+ h+='</div>';
+ document.getElementById('rkEx').innerHTML=h;
+}
 function renderRekap(){
  document.getElementById('rkInfo').innerHTML=`Rekap <b>${esc(USERS[U])}</b>. Sesi selesai dihitung otomatis dari Log (hari dianggap selesai bila minimal satu set dicentang).`;
  renderRekapChart();
+ renderRekapEx();
  const c=curWeek();
  let h='<tr><th>Mg</th><th>Sesi</th><th>Patuh</th><th>BB (kg)</th><th>Pinggang (cm)</th><th>Energi 1–5</th><th>Recovery 1–5</th><th>Catatan</th></tr>';
  for(let w=1;w<=TOTAL;w++){
