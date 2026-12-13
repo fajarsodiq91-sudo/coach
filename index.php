@@ -480,7 +480,8 @@ wSel.onchange=renderLog;dSel.onchange=renderLog;
 
 function renderLog(){
  const w=+wSel.value,d=dSel.value,box=document.getElementById('logBox');
- let h=`<div class="info">👤 <b>${esc(USERS[U])}</b><br><b>${d}, ${fmt(wDate(w,d))}</b><br>${blokName(w)} · <span class="badge ${isDeload(w)?'deload':''}">${fase(w)}</span><br>${esc(P[d].t)}`;
+ const bcls=isDeload(w)?'deloadcell':`blok${blokNo(w)}`;
+ let h=`<div class="info ${bcls}">👤 <b>${esc(USERS[U])}</b><br><b>${d}, ${fmt(wDate(w,d))}</b><br>${blokName(w)} · <span class="badge ${isDeload(w)?'deload':''}">${fase(w)}</span><br>${esc(P[d].t)}`;
  if(isDeload(w))h+=`<br><span class="note">Deload: set dikurangi ±35–50% (dibulatkan ke atas), RIR 3–5, fokus teknik.</span>`;
  if(blokNo(w)===3)h+=`<br><span class="note">Blok 3: compound memakai 6–10 reps dengan beban lebih berat (kecuali goblet squat / lunge).</span>`;
  if(canExtra(w))h+=`<br><span class="note">Blok 4: tambah maks. 1 set pada 2–3 otot upper yang tertinggal bila recovery baik — pakai tombol “+ set”.</span>`;
@@ -493,7 +494,7 @@ function renderLog(){
   const pct=i.s?Math.round(done/i.s*100):0;
   const trend=exerciseTrend(w,d,i.n);
   const stagnant=trend.length>=3&&trend[trend.length-1].v<=trend[trend.length-3].v&&recoveryGoodRecently(w);
-  h+=`<div class="card collapsed"><div class="exhead">`;
+  h+=`<div class="card collapsed ${bcls}"><div class="exhead">`;
   h+=`<h3>${idx+1}. ${esc(i.n)}</h3><div class="meta">${esc(i.o)} · ${i.s} × ${esc(i.r)} · RIR ${esc(i.rir)}${i.x?` <span class="extra">(+${i.x} set tambahan)</span>`:''}</div>`;
   if(i.c)h+=`<div class="meta">${esc(i.c)}</div>`;
   if(stagnant)h+=`<div class="note">📈 Stagnan 3 sesi terakhir &amp; recovery baik — pertimbangkan tambah 1 set atau naikkan beban sedikit.</div>`;
@@ -664,7 +665,8 @@ function renderCalList(){
  const c=curWeek();
  let h='<tr><th>Mg</th><th>Sen</th><th>Sel</th><th>Kam</th><th>Sab</th><th>Blok</th><th>Fase</th></tr>';
  for(let w=1;w<=TOTAL;w++){
-  h+=`<tr class="${w===c?'cur':''}" data-w="${w}" style="cursor:pointer"><td>${w}</td>${DAYS.map(d=>`<td>${fmtS(wDate(w,d))}${dayDone(w,d)?' <span class="done">✓</span>':''}</td>`).join('')}<td>${blokName(w)}</td><td><span class="badge ${isDeload(w)?'deload':''}">${fase(w)}</span></td></tr>`;
+  const bcls=isDeload(w)?'deloadcell':`blok${blokNo(w)}`;
+  h+=`<tr class="${bcls}${w===c?' cur':''}" data-w="${w}" style="cursor:pointer"><td>${w}</td>${DAYS.map(d=>`<td>${fmtS(wDate(w,d))}${dayDone(w,d)?' <span class="done">✓</span>':''}</td>`).join('')}<td>${blokName(w)}</td><td><span class="badge ${isDeload(w)?'deload':''}">${fase(w)}</span></td></tr>`;
  }
  const t=document.getElementById('calTbl');t.innerHTML=h;
  t.querySelectorAll('tr[data-w]').forEach(r=>r.onclick=()=>{wSel.value=r.dataset.w;showTab('log')});

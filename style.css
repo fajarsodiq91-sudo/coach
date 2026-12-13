@@ -44,8 +44,7 @@ section{display:none}section.on{display:block;animation:fadein .18s ease}
 tr.exrow:hover{background:var(--input-bg)}
 tr.exmrow td{padding-top:10px}
 @media(max-width:600px){
- .exmedia{flex-direction:column}
- .eximgwrap,.eximgwrap-edit{width:100%;height:220px}
+ .eximgwrap,.eximgwrap-edit{width:96px;height:72px}
 }
 #lightbox{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;z-index:100;padding:24px;cursor:zoom-out}
 #lightbox.show{display:flex}
@@ -107,6 +106,12 @@ th{color:var(--mut);font-weight:600}
 .done{color:var(--ok);font-weight:600}
 .extra{color:var(--ok)}
 .info{background:var(--info-bg);border-left:3px solid var(--acc);padding:10px;border-radius:6px;margin-bottom:12px;font-size:14px}
+.info.blok1{background:var(--blok1)}
+.info.blok2{background:var(--blok2)}
+.info.blok3{background:var(--blok3)}
+.info.blok4{background:var(--blok4)}
+.info.blok5{background:var(--blok5)}
+.info.deloadcell{background:var(--deload-bg);border-left-color:var(--warn)}
 .saveerr{background:var(--deload-bg);color:var(--warn);border-left:3px solid var(--warn);padding:10px 16px;font-size:13px}
 .plsum{font-size:11px;color:var(--mut);margin-top:3px}
 .plsum.bad{color:var(--warn)}
