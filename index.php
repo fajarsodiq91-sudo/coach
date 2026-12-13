@@ -32,12 +32,12 @@ requireAuthRedirect();
 </header>
 <div id="saveWarn"></div>
 <nav id="tabs">
-  <button data-t="log">Log</button>
-  <button data-t="program">Program</button>
-  <button data-t="kalender" class="on">Kalender</button>
-  <button data-t="dashboard">Dashboard</button>
-  <button data-t="rekap">Rekap</button>
-  <button data-t="panduan">Panduan</button>
+  <button data-t="log"><span class="navicon">📝</span><span class="navlabel">Log</span></button>
+  <button data-t="program"><span class="navicon">📋</span><span class="navlabel">Program</span></button>
+  <button data-t="kalender" class="on"><span class="navicon">📅</span><span class="navlabel">Kalender</span></button>
+  <button data-t="dashboard"><span class="navicon">📊</span><span class="navlabel">Dashboard</span></button>
+  <button data-t="rekap"><span class="navicon">📈</span><span class="navlabel">Rekap</span></button>
+  <button data-t="panduan"><span class="navicon">ℹ️</span><span class="navlabel">Panduan</span></button>
 </nav>
 <main>
   <section id="log">
@@ -143,6 +143,16 @@ const SUB = {
 
 const PREFIX = ['hl|','hr|','hx|','hm|'];
 
+/* Toast kecil untuk konfirmasi non-intrusif (upload sukses, sinkron pulih, dll) */
+function toast(msg){
+ let wrap=document.getElementById('toastwrap');
+ if(!wrap){wrap=document.createElement('div');wrap.id='toastwrap';document.body.appendChild(wrap)}
+ const t=document.createElement('div');
+ t.className='toast';t.textContent=msg;
+ wrap.appendChild(t);
+ setTimeout(()=>t.remove(),2500);
+}
+
 /* Storage: cache di memori, disinkronkan ke server (MySQL via api.php) */
 let CACHE = {};
 function setSaveWarn(bad){
@@ -172,6 +182,7 @@ async function flushPending(){
   keys.forEach(k=>delete PENDING[k]);
   savePending();
   setSaveWarn(false);
+  toast('✓ Tersinkron kembali');
  }catch(e){
   console.error('Retry simpan masih gagal:',e);
   setSaveWarn(true);
@@ -503,7 +514,10 @@ function renderLog(){
  box.innerHTML=h;
  box.querySelectorAll('[data-k]').forEach(el=>{
   const v=S.get(el.dataset.k);
-  if(el.type==='checkbox'){el.checked=v==='1';el.onchange=()=>{S.set(el.dataset.k,el.checked?'1':'');updateProgress(el)}}
+  if(el.type==='checkbox'){el.checked=v==='1';el.onchange=()=>{
+   S.set(el.dataset.k,el.checked?'1':'');updateProgress(el);
+   if(el.checked){el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop')}
+  }}
   else{
    if(v!==null)el.value=v;
    el.oninput=()=>{
@@ -611,6 +625,7 @@ function bindExMedia(scope){
     if(!res.ok||data.error)throw new Error(data.error||'gagal upload');
     img.dataset.try='0';img.style.display='';ph.style.display='none';
     img.src=data.path;
+    toast('✓ Gambar tersimpan');
    }catch(e){alert('Upload gagal: '+e.message)}
    inp.value='';
   };
