@@ -32,15 +32,15 @@ requireAuthRedirect();
 </header>
 <div id="saveWarn"></div>
 <nav id="tabs">
-  <button data-t="log" class="on">Log</button>
+  <button data-t="log">Log</button>
   <button data-t="program">Program</button>
-  <button data-t="kalender">Kalender</button>
+  <button data-t="kalender" class="on">Kalender</button>
   <button data-t="dashboard">Dashboard</button>
   <button data-t="rekap">Rekap</button>
   <button data-t="panduan">Panduan</button>
 </nav>
 <main>
-  <section id="log" class="on">
+  <section id="log">
     <div class="row">
       <select id="wSel"></select>
       <select id="dSel"><option value="Senin">Senin</option><option value="Selasa">Selasa</option><option value="Kamis">Kamis</option><option value="Sabtu">Sabtu</option></select>
@@ -61,7 +61,7 @@ requireAuthRedirect();
     </select></div>
     <div id="progBox"></div>
   </section>
-  <section id="kalender">
+  <section id="kalender" class="on">
    <div class="info" id="calInfo"></div>
    <div class="row" style="justify-content:space-between;align-items:center">
     <div class="row" style="margin-bottom:0">
@@ -510,11 +510,16 @@ const bSel=document.getElementById('bSel');
 bSel.onchange=renderProg;
 function renderProg(){
  const w=+bSel.value;
- let h='';
+ const bk=blokNo(w);
+ let h=`<div class="calglegend">
+  <span><i class="calgdot blok1"></i>Blok 1</span><span><i class="calgdot blok2"></i>Blok 2</span>
+  <span><i class="calgdot blok3"></i>Blok 3</span><span><i class="calgdot blok4"></i>Blok 4</span>
+  <span><i class="calgdot blok5"></i>Mini-blok 5</span><span><i class="calgdot deloadcell"></i>Deload (lihat Kalender)</span>
+ </div>`;
  if(blokNo(w)===4)h+='<div class="info">Blok 4: +1 set opsional pada 2–3 otot upper yang tertinggal (atur di Log).</div>';
  if(blokNo(w)===5)h+='<div class="info">Mini-blok 5: program standar, evaluasi mg 53, deload mg 54, istirahat aktif mg 55.</div>';
  DAYS.forEach(d=>{
-  h+=`<div class="card"><h3>${d} – ${esc(P[d].t)}</h3><div class="scroll"><table><tr><th>#</th><th>Exercise</th><th>Otot</th><th>Set</th><th>Reps</th><th>RIR</th></tr>`;
+  h+=`<div class="card blok${bk}"><h3>${d} – ${esc(P[d].t)}</h3><div class="scroll"><table><tr><th>#</th><th>Exercise</th><th>Otot</th><th>Set</th><th>Reps</th><th>RIR</th></tr>`;
   getDay(w,d).forEach((i,k)=>h+=`<tr><td>${k+1}</td><td>${esc(i.n)}${i.c?`<br><span class="meta">${esc(i.c)}</span>`:''}</td><td>${esc(i.o)}</td><td>${i.s-i.x}</td><td>${esc(i.r)}</td><td>${esc(i.rir)}</td></tr>`);
   h+='</table></div></div>';
  });
@@ -529,13 +534,13 @@ function renderProg(){
 }
 
 /* Kalender */
-let CAL_MODE='list';
-try{CAL_MODE=localStorage.getItem('hm|calmode')||'list'}catch(e){}
+let CAL_MODE='grid';
+try{CAL_MODE=localStorage.getItem('hm|calmode_v2')||'grid'}catch(e){}
 const END=addDays(START,(TOTAL-1)*7+5);
 let calCursor=new Date(today0().getFullYear(),today0().getMonth(),1);
 function setCalMode(m){
  CAL_MODE=m;
- try{localStorage.setItem('hm|calmode',m)}catch(e){}
+ try{localStorage.setItem('hm|calmode_v2',m)}catch(e){}
  document.getElementById('calModeList').classList.toggle('on',m==='list');
  document.getElementById('calModeGrid').classList.toggle('on',m==='grid');
  document.getElementById('calListWrap').style.display=m==='list'?'':'none';
@@ -571,6 +576,29 @@ function trainingDayMap(){
  for(let w=1;w<=TOTAL;w++)DAYS.forEach(d=>{map[wDate(w,d).toDateString()]={w,d}});
  return map;
 }
+/* Persentase set selesai (dicentang) dari total set hari itu */
+function dayProgressPct(w,d){
+ let done=0,total=0;
+ getDay(w,d).forEach(i=>{
+  for(let s=1;s<=i.s;s++){
+   total++;
+   if(S.get(key(w,d,i.n,s,'done'))==='1')done++;
+  }
+ });
+ return total?Math.round(done/total*100):0;
+}
+/* Volume total hari itu (kg x reps dijumlahkan semua set yang terisi) */
+function dayVolume(w,d){
+ let vol=0;
+ getDay(w,d).forEach(i=>{
+  for(let s=1;s<=i.s;s++){
+   const kg=parseFloat(S.get(key(w,d,i.n,s,'kg')));
+   const reps=parseFloat(S.get(key(w,d,i.n,s,'reps')));
+   if(!isNaN(kg)&&!isNaN(reps))vol+=kg*reps;
+  }
+ });
+ return vol;
+}
 function renderCalGrid(){
  const map=trainingDayMap();
  const y=calCursor.getFullYear(),m=calCursor.getMonth();
@@ -591,11 +619,22 @@ function renderCalGrid(){
   if(info){
    const dn=dayDone(info.w,info.d);
    cls+=dn?' done':'';
+   cls+=isDeload(info.w)?' deloadcell':` blok${blokNo(info.w)}`;
    body+=`<span class="calgtag">Mg${info.w}${dn?' ✓':''}</span>`;
+   const pct=dayProgressPct(info.w,info.d);
+   if(pct>0)body+=`<div class="calgbar"><div style="width:${pct}%"></div></div><span class="calgpct">${pct}%</span>`;
+   const vol=dayVolume(info.w,info.d);
+   if(vol>0)body+=`<span class="calgvol">${fmtKg(vol)} kg</span>`;
   }
   h+=`<div class="${cls}" ${info?`data-w="${info.w}" data-d="${info.d}" style="cursor:pointer"`:''}>${body}</div>`;
  }
  h+='</div>';
+ h+=`<div class="calglegend">
+  <span><i class="calgdot blok1"></i>Blok 1</span><span><i class="calgdot blok2"></i>Blok 2</span>
+  <span><i class="calgdot blok3"></i>Blok 3</span><span><i class="calgdot blok4"></i>Blok 4</span>
+  <span><i class="calgdot blok5"></i>Mini-blok 5</span><span><i class="calgdot deloadcell"></i>Deload</span>
+  <span><i class="calgdot done"></i>Sesi selesai</span>
+ </div>`;
  document.getElementById('calGridWrap').innerHTML=h;
  document.getElementById('calGridWrap').querySelectorAll('[data-w]').forEach(c=>c.onclick=()=>{wSel.value=c.dataset.w;dSel.value=c.dataset.d;showTab('log')});
 }
@@ -775,7 +814,7 @@ async function boot(){
  Object.keys(PENDING).forEach(k=>{if(PENDING[k]==='')delete CACHE[k];else CACHE[k]=PENDING[k]});
  migrate();
  U=USERS[S.get('hm|user')]?S.get('hm|user'):'fajar';
- renderUsers();renderProg();renderPd();goNow();
+ renderUsers();renderProg();renderPd();goNow();renderCal();
  if(Object.keys(PENDING).length)flushPending();
 }
 boot();
