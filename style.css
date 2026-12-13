@@ -23,6 +23,23 @@ section{display:none}section.on{display:block}
 .progbar>div{height:100%;background:var(--ok)}
 .progpct{display:block;font-size:12px;color:var(--mut);margin-top:4px}
 .meta{color:var(--mut);font-size:13px;margin-bottom:6px}
+.exmedia{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px;align-items:flex-start}
+.eximgwrap,.eximgwrap-edit{position:relative;width:180px;height:135px;flex:none;background:var(--input-bg);border:1px solid var(--line);border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.eximg{width:100%;height:100%;object-fit:cover;display:block;cursor:pointer}
+.eximgph{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-size:11px;color:var(--mut);text-align:center;padding:4px}
+.exuploadbtn{position:absolute;left:4px;bottom:4px;font-size:11px;padding:3px 7px;opacity:.9}
+.exvideo{flex:1;min-width:180px;display:flex;flex-direction:column;gap:6px}
+.exvideo input[type=url]{width:100%}
+.exvideolink{align-self:flex-start;text-decoration:none}
+tr.exrow:hover{background:var(--input-bg)}
+tr.exmrow td{padding-top:10px}
+@media(max-width:600px){
+ .exmedia{flex-direction:column}
+ .eximgwrap,.eximgwrap-edit{width:100%;height:220px}
+}
+#lightbox{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;z-index:100;padding:24px;cursor:zoom-out}
+#lightbox.show{display:flex}
+#lightbox img{max-width:100%;max-height:100%;border-radius:8px;object-fit:contain}
 .note{font-size:13px;color:var(--warn);margin:4px 0 8px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
 select,input,textarea{background:var(--input-bg);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:8px;font-size:14px}

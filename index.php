@@ -305,6 +305,50 @@ function exerciseTrend(curW,d,n){
  }
  return pts;
 }
+/* Media gerakan (gambar diupload sendiri, link video diisi manual).
+   Gambar: file di uploads/exercises/<slug>.<jpg|png|webp|gif>, dicoba berurutan.
+   Video: URL disimpan di kv dengan key global (bukan per pengguna, bukan per minggu). */
+const EX_IMG_EXT=['jpg','jpeg','png','webp','gif'];
+function exSlug(n){return n.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')}
+function exVidKey(n){return `ex|vid|${exSlug(n)}`}
+function exImgFallback(img){
+ const tries=(+img.dataset.try||0)+1;
+ if(tries<EX_IMG_EXT.length){
+  img.dataset.try=tries;
+  img.src=`uploads/exercises/${img.dataset.slug}.${EX_IMG_EXT[tries]}?v=${img.dataset.v}`;
+ }else{
+  img.style.display='none';
+  const ph=img.parentElement.querySelector('.eximgph');
+  if(ph)ph.style.display='flex';
+ }
+}
+function exImgHTML(name){
+ const slug=exSlug(name),v=Date.now();
+ return `<div class="eximgwrap">
+  <img class="eximg" data-slug="${slug}" data-v="${v}" data-try="0" src="uploads/exercises/${slug}.${EX_IMG_EXT[0]}?v=${v}" onerror="exImgFallback(this)" alt="${esc(name)}">
+  <div class="eximgph">Belum ada gambar</div>
+ </div>`;
+}
+/* Edit (tab Program): upload gambar + isi link video */
+function exMediaEditHTML(name){
+ return `<div class="exmedia">
+  <div class="eximgwrap-edit">${exImgHTML(name)}
+   <label class="b g s exuploadbtn">📷 Upload gambar<input type="file" accept="image/*" class="exupload" data-name="${esc(name)}" hidden></label>
+  </div>
+  <div class="exvideo">
+   <input type="url" placeholder="Tempel link video (YouTube/lainnya)" data-k="${exVidKey(name)}">
+   <a class="b g s exvideolink" target="_blank" rel="noopener" style="display:none">▶ Tonton video</a>
+  </div>
+ </div>`;
+}
+/* Tampil saja (tab Log): gambar + tombol tonton, tanpa kontrol edit */
+function exMediaViewHTML(name){
+ const vid=S.get(exVidKey(name))||'';
+ return `<div class="exmedia">
+  ${exImgHTML(name)}
+  ${vid?`<a class="b g s exvideolink" href="${esc(vid)}" target="_blank" rel="noopener">▶ Tonton video</a>`:'<span class="meta">Belum ada link video — isi di tab Program.</span>'}
+ </div>`;
+}
 function recoveryGoodRecently(w){
  for(let w2=w;w2>=Math.max(1,w-1);w2--){
   const r=parseFloat(S.get(`hr|${U}|${w2}|recovery`));
@@ -444,6 +488,7 @@ function renderLog(){
   if(stagnant)h+=`<div class="note">📈 Stagnan 3 sesi terakhir &amp; recovery baik — pertimbangkan tambah 1 set atau naikkan beban sedikit.</div>`;
   h+=`<div class="progwrap"><div class="progbar"><div style="width:${pct}%"></div></div><span class="progpct">${done}/${i.s} set selesai · ${pct}%</span></div>`;
   h+=`</div><div class="exbody">`;
+  h+=exMediaViewHTML(i.n);
   if(trend.length>=2)h+=`<div class="meta">Tren beban set 1:</div>${sparklineSVG(trend)}`;
   h+='<table><tr><th>Set</th><th>Beban (kg)</th><th>Reps</th><th>Selesai</th><th></th></tr>';
   for(let s=1;s<=i.s;s++){
@@ -520,7 +565,10 @@ function renderProg(){
  if(blokNo(w)===5)h+='<div class="info">Mini-blok 5: program standar, evaluasi mg 53, deload mg 54, istirahat aktif mg 55.</div>';
  DAYS.forEach(d=>{
   h+=`<div class="card blok${bk}"><h3>${d} – ${esc(P[d].t)}</h3><div class="scroll"><table><tr><th>#</th><th>Exercise</th><th>Otot</th><th>Set</th><th>Reps</th><th>RIR</th></tr>`;
-  getDay(w,d).forEach((i,k)=>h+=`<tr><td>${k+1}</td><td>${esc(i.n)}${i.c?`<br><span class="meta">${esc(i.c)}</span>`:''}</td><td>${esc(i.o)}</td><td>${i.s-i.x}</td><td>${esc(i.r)}</td><td>${esc(i.rir)}</td></tr>`);
+  getDay(w,d).forEach((i,k)=>{
+   h+=`<tr class="exrow" data-exn="${esc(i.n)}" style="cursor:pointer"><td>${k+1}</td><td>🖼️ ${esc(i.n)}${i.c?`<br><span class="meta">${esc(i.c)}</span>`:''}</td><td>${esc(i.o)}</td><td>${i.s-i.x}</td><td>${esc(i.r)}</td><td>${esc(i.rir)}</td></tr>`;
+   h+=`<tr class="exmrow" data-exn="${esc(i.n)}" hidden><td colspan="6"></td></tr>`;
+  });
   h+='</table></div></div>';
  });
  h+=`<div class="card"><h3>Volume mingguan dasar (direct sets)</h3><table>
@@ -530,7 +578,43 @@ function renderProg(){
  <tr><td>Rear delt</td><td>6</td><td>Calves</td><td>3</td></tr>
  <tr><td>Biceps</td><td>9</td><td>Traps</td><td>2</td></tr>
  <tr><td>Core</td><td>6</td><td></td><td></td></tr></table></div>`;
- document.getElementById('progBox').innerHTML=h;
+ const box=document.getElementById('progBox');
+ box.innerHTML=h;
+ box.querySelectorAll('tr.exrow').forEach(r=>r.onclick=()=>{
+  const mrow=box.querySelector(`tr.exmrow[data-exn="${CSS.escape(r.dataset.exn)}"]`);
+  if(!mrow)return;
+  if(mrow.hidden&&!mrow.dataset.loaded){
+   mrow.querySelector('td').innerHTML=exMediaEditHTML(r.dataset.exn);
+   mrow.dataset.loaded='1';
+   bindExMedia(mrow);
+  }
+  mrow.hidden=!mrow.hidden;
+ });
+}
+/* Wiring upload gambar + input link video (dipakai di editor Program) */
+function bindExMedia(scope){
+ scope.querySelectorAll('.exvideo').forEach(wrap=>{
+  const inp=wrap.querySelector('input[type=url]'), a=wrap.querySelector('.exvideolink');
+  const v=S.get(inp.dataset.k);if(v!==null)inp.value=v;
+  const sync=()=>{const u=inp.value.trim();a.href=u;a.style.display=u?'':'none'};
+  sync();
+  inp.oninput=()=>{S.set(inp.dataset.k,inp.value);sync()};
+ });
+ scope.querySelectorAll('.exupload').forEach(inp=>{
+  inp.onchange=async()=>{
+   const f=inp.files[0];if(!f)return;
+   const wrap=inp.closest('.exmedia'), img=wrap.querySelector('.eximg'), ph=wrap.querySelector('.eximgph');
+   const fd=new FormData();fd.append('file',f);fd.append('name',inp.dataset.name);
+   try{
+    const res=await fetch('upload.php',{method:'POST',body:fd});
+    const data=await res.json();
+    if(!res.ok||data.error)throw new Error(data.error||'gagal upload');
+    img.dataset.try='0';img.style.display='';ph.style.display='none';
+    img.src=data.path;
+   }catch(e){alert('Upload gagal: '+e.message)}
+   inp.value='';
+  };
+ });
 }
 
 /* Kalender */
@@ -817,6 +901,21 @@ async function boot(){
  renderUsers();renderProg();renderPd();goNow();renderCal();
  if(Object.keys(PENDING).length)flushPending();
 }
+/* Lightbox: klik gambar gerakan (Log atau Program) untuk lihat ukuran penuh */
+document.addEventListener('click',e=>{
+ const img=e.target.closest('.eximg');
+ if(!img||img.style.display==='none')return;
+ let lb=document.getElementById('lightbox');
+ if(!lb){
+  lb=document.createElement('div');lb.id='lightbox';
+  lb.innerHTML='<img>';
+  lb.onclick=()=>lb.classList.remove('show');
+  document.body.appendChild(lb);
+ }
+ lb.querySelector('img').src=img.src;
+ lb.classList.add('show');
+});
+
 boot();
 </script>
 </body>

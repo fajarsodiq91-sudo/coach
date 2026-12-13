@@ -1,0 +1,5 @@
+# Cegah file apa pun di folder upload dieksekusi sebagai script.
+<FilesMatch "\.(php|php\d|phtml|pl|py|cgi|sh)$">
+  Require all denied
+</FilesMatch>
+php_flag engine off
