@@ -35,6 +35,7 @@ requireAuthRedirect();
   <button data-t="log" class="on">Log</button>
   <button data-t="program">Program</button>
   <button data-t="kalender">Kalender</button>
+  <button data-t="dashboard">Dashboard</button>
   <button data-t="rekap">Rekap</button>
   <button data-t="panduan">Panduan</button>
 </nav>
@@ -60,8 +61,24 @@ requireAuthRedirect();
     </select></div>
     <div id="progBox"></div>
   </section>
-  <section id="kalender"><div class="info" id="calInfo"></div><div class="scroll"><table id="calTbl"></table></div></section>
-  <section id="rekap"><div class="info" id="rkInfo"></div><div id="rkChart"></div><div id="rkEx"></div><div class="scroll"><table id="rkTbl"></table></div></section>
+  <section id="kalender">
+   <div class="info" id="calInfo"></div>
+   <div class="row" style="justify-content:space-between;align-items:center">
+    <div class="row" style="margin-bottom:0">
+     <button class="b g s" id="calModeList">Daftar</button>
+     <button class="b g s" id="calModeGrid">Grid</button>
+    </div>
+    <div class="row" id="calGridNav" style="margin-bottom:0;display:none">
+     <button class="b g s" id="calPrevM">‹</button>
+     <b id="calMLabel" style="min-width:140px;text-align:center"></b>
+     <button class="b g s" id="calNextM">›</button>
+    </div>
+   </div>
+   <div class="scroll" id="calListWrap"><table id="calTbl"></table></div>
+   <div id="calGridWrap" style="display:none"></div>
+  </section>
+  <section id="dashboard"><div class="info" id="dbInfo"></div><div id="rkChart"></div><div id="rkEx"></div></section>
+  <section id="rekap"><div class="info" id="rkInfo"></div><div class="scroll"><table id="rkTbl"></table></div></section>
   <section id="panduan"><div id="pdBox"></div></section>
 </main>
 
@@ -379,7 +396,7 @@ function renderUsers(){
  document.querySelectorAll('#uBox button').forEach(b=>b.onclick=()=>{
   U=b.dataset.u;S.set('hm|user',U);renderUsers();
   const t=document.querySelector('#tabs button.on').dataset.t;
-  renderLog();if(t==='kalender')renderCal();if(t==='rekap')renderRekap();
+  renderLog();if(t==='kalender')renderCal();if(t==='rekap')renderRekap();if(t==='dashboard')renderDashboard();
  });
 }
 
@@ -389,6 +406,7 @@ function showTab(t){
  document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x.dataset.t===t));
  document.querySelectorAll('section').forEach(x=>x.classList.toggle('on',x.id===t));
  if(t==='rekap')renderRekap();
+ if(t==='dashboard')renderDashboard();
  if(t==='kalender')renderCal();
  if(t==='log')renderLog();
  window.scrollTo(0,0);
@@ -511,8 +529,34 @@ function renderProg(){
 }
 
 /* Kalender */
+let CAL_MODE='list';
+try{CAL_MODE=localStorage.getItem('hm|calmode')||'list'}catch(e){}
+const END=addDays(START,(TOTAL-1)*7+5);
+let calCursor=new Date(today0().getFullYear(),today0().getMonth(),1);
+function setCalMode(m){
+ CAL_MODE=m;
+ try{localStorage.setItem('hm|calmode',m)}catch(e){}
+ document.getElementById('calModeList').classList.toggle('on',m==='list');
+ document.getElementById('calModeGrid').classList.toggle('on',m==='grid');
+ document.getElementById('calListWrap').style.display=m==='list'?'':'none';
+ document.getElementById('calGridWrap').style.display=m==='grid'?'':'none';
+ document.getElementById('calGridNav').style.display=m==='grid'?'':'none';
+ renderCal();
+}
+document.getElementById('calModeList').onclick=()=>setCalMode('list');
+document.getElementById('calModeGrid').onclick=()=>setCalMode('grid');
+document.getElementById('calModeList').classList.toggle('on',CAL_MODE==='list');
+document.getElementById('calModeGrid').classList.toggle('on',CAL_MODE==='grid');
+document.getElementById('calListWrap').style.display=CAL_MODE==='list'?'':'none';
+document.getElementById('calGridWrap').style.display=CAL_MODE==='grid'?'':'none';
+document.getElementById('calGridNav').style.display=CAL_MODE==='grid'?'':'none';
+document.getElementById('calPrevM').onclick=()=>{calCursor=new Date(calCursor.getFullYear(),calCursor.getMonth()-1,1);renderCalGrid()};
+document.getElementById('calNextM').onclick=()=>{calCursor=new Date(calCursor.getFullYear(),calCursor.getMonth()+1,1);renderCalGrid()};
 function renderCal(){
- document.getElementById('calInfo').innerHTML=`Kalender latihan <b>${esc(USERS[U])}</b>. Ketuk baris untuk membuka Log minggu tersebut.`;
+ document.getElementById('calInfo').innerHTML=`Kalender latihan <b>${esc(USERS[U])}</b>. Ketuk ${CAL_MODE==='grid'?'tanggal':'baris'} untuk membuka Log minggu tersebut.`;
+ if(CAL_MODE==='grid')renderCalGrid();else renderCalList();
+}
+function renderCalList(){
  const c=curWeek();
  let h='<tr><th>Mg</th><th>Sen</th><th>Sel</th><th>Kam</th><th>Sab</th><th>Blok</th><th>Fase</th></tr>';
  for(let w=1;w<=TOTAL;w++){
@@ -520,6 +564,40 @@ function renderCal(){
  }
  const t=document.getElementById('calTbl');t.innerHTML=h;
  t.querySelectorAll('tr[data-w]').forEach(r=>r.onclick=()=>{wSel.value=r.dataset.w;showTab('log')});
+}
+/* Peta tanggal latihan -> {w, d} untuk lookup cepat di grid */
+function trainingDayMap(){
+ const map={};
+ for(let w=1;w<=TOTAL;w++)DAYS.forEach(d=>{map[wDate(w,d).toDateString()]={w,d}});
+ return map;
+}
+function renderCalGrid(){
+ const map=trainingDayMap();
+ const y=calCursor.getFullYear(),m=calCursor.getMonth();
+ document.getElementById('calMLabel').textContent=calCursor.toLocaleDateString('id-ID',{month:'long',year:'numeric'});
+ const first=new Date(y,m,1);
+ const startOffset=(first.getDay()+6)%7; // Senin=0
+ const daysInMonth=new Date(y,m+1,0).getDate();
+ const t0=today0();
+ let h='<div class="calgrid"><div class="calghead">Sen</div><div class="calghead">Sel</div><div class="calghead">Rab</div><div class="calghead">Kam</div><div class="calghead">Jum</div><div class="calghead">Sab</div><div class="calghead">Min</div>';
+ for(let i=0;i<startOffset;i++)h+='<div class="calgcell empty"></div>';
+ for(let day=1;day<=daysInMonth;day++){
+  const dt=new Date(y,m,day);
+  const info=map[dt.toDateString()];
+  const inRange=dt>=START&&dt<=END;
+  const isToday=dt.getTime()===t0.getTime();
+  let cls='calgcell'+(isToday?' today':'')+(info?' train':'')+(!inRange?' outrange':'');
+  let body=`<span class="calgnum">${day}</span>`;
+  if(info){
+   const dn=dayDone(info.w,info.d);
+   cls+=dn?' done':'';
+   body+=`<span class="calgtag">Mg${info.w}${dn?' ✓':''}</span>`;
+  }
+  h+=`<div class="${cls}" ${info?`data-w="${info.w}" data-d="${info.d}" style="cursor:pointer"`:''}>${body}</div>`;
+ }
+ h+='</div>';
+ document.getElementById('calGridWrap').innerHTML=h;
+ document.getElementById('calGridWrap').querySelectorAll('[data-w]').forEach(c=>c.onclick=()=>{wSel.value=c.dataset.w;dSel.value=c.dataset.d;showTab('log')});
 }
 
 /* Rekap */
@@ -562,7 +640,7 @@ function renderRekapEx(){
   document.getElementById('rkEx').innerHTML='<div class="card"><h3>Progress beban per gerakan</h3><p class="meta">Belum cukup data (minimal 2 minggu terisi per gerakan).</p></div>';
   return;
  }
- let h='<div class="card"><h3>Progress beban per gerakan</h3>';
+ let h=`<div class="card"><h3>Progress beban per gerakan (${names.length})</h3>`;
  names.forEach(n=>{
   const {o,pts}=series[n];
   const pr=Math.max(...pts.map(p=>p.v));
@@ -573,10 +651,13 @@ function renderRekapEx(){
  h+='</div>';
  document.getElementById('rkEx').innerHTML=h;
 }
-function renderRekap(){
- document.getElementById('rkInfo').innerHTML=`Rekap <b>${esc(USERS[U])}</b>. Sesi selesai dihitung otomatis dari Log (hari dianggap selesai bila minimal satu set dicentang).`;
+function renderDashboard(){
+ document.getElementById('dbInfo').innerHTML=`Dashboard <b>${esc(USERS[U])}</b>. Tren berat badan, lingkar pinggang, dan progress beban tiap gerakan dari data Log &amp; Rekap.`;
  renderRekapChart();
  renderRekapEx();
+}
+function renderRekap(){
+ document.getElementById('rkInfo').innerHTML=`Rekap <b>${esc(USERS[U])}</b>. Sesi selesai dihitung otomatis dari Log (hari dianggap selesai bila minimal satu set dicentang).`;
  const c=curWeek();
  let h='<tr><th>Mg</th><th>Sesi</th><th>Patuh</th><th>BB (kg)</th><th>Pinggang (cm)</th><th>Energi 1–5</th><th>Recovery 1–5</th><th>Catatan</th></tr>';
  for(let w=1;w<=TOTAL;w++){
@@ -589,7 +670,7 @@ function renderRekap(){
  const t=document.getElementById('rkTbl');t.innerHTML=h;
  t.querySelectorAll('[data-k]').forEach(el=>{
   const v=S.get(el.dataset.k);if(v!==null)el.value=v;
-  el.oninput=()=>{S.set(el.dataset.k,el.value);if(el.dataset.k.includes('|bb')||el.dataset.k.includes('|pinggang'))renderRekapChart()};
+  el.oninput=()=>{S.set(el.dataset.k,el.value)};
  });
 }
 
