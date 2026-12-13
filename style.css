@@ -44,7 +44,8 @@ section{display:none}section.on{display:block;animation:fadein .18s ease}
 tr.exrow:hover{background:var(--input-bg)}
 tr.exmrow td{padding-top:10px}
 @media(max-width:600px){
- .eximgwrap,.eximgwrap-edit{width:96px;height:72px}
+ .eximgwrap,.eximgwrap-edit{width:17vw;height:17vw;min-width:48px;min-height:48px;max-width:72px;max-height:72px}
+ .exvideo{min-width:130px}
 }
 #lightbox{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;z-index:100;padding:24px;cursor:zoom-out}
 #lightbox.show{display:flex}
